@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './PlayerCard.css';
 
@@ -7,7 +7,7 @@ const teamLogos = {
   "Brighton": "397", "Burnley": "328", "Chelsea": "61", "Crystal Palace": "354",
   "Everton": "62", "Fulham": "63", "Leeds": "341", "Liverpool": "64", "Man City": "65",
   "Man Utd": "66", "Newcastle": "67", "Nott'm Forest": "351", "Spurs": "73",
-  "West Ham": "563", "Wolves": "76"
+  "West Ham": "563", "Wolves": "76", "Sunderland": "340"
 };
 
 const formationLimits = {
@@ -22,16 +22,24 @@ const MAX_PLAYERS = 11;
 
 const PlayerCard = ({ player, showAdd = true }) => {
   const navigate = useNavigate();
+  const [fullPlayer, setFullPlayer] = useState(player);
+
+  useEffect(() => {
+    fetch(`http://localhost:3000/player/${player.id}`)
+      .then(res => res.json())
+      .then(data => setFullPlayer(data))
+      .catch(() => setFullPlayer(player));
+  }, [player.id]);
 
   const addToMyTeam = () => {
     const myTeamObject = JSON.parse(localStorage.getItem('myTeamObject') || '{}');
-    const position = player.position;
+    const position = fullPlayer.position;
 
     if (!myTeamObject[position]) myTeamObject[position] = [];
 
-    const alreadyInTeam = Object.values(myTeamObject).flat().some(p => p.id === player.id);
+    const alreadyInTeam = Object.values(myTeamObject).flat().some(p => p.id === fullPlayer.id);
     if (alreadyInTeam) {
-      alert(`⚠️ ${player.name || player.web_name} is already in your team!`);
+      alert(`⚠️ ${fullPlayer.name || fullPlayer.web_name} is already in your team!`);
       return;
     }
 
@@ -45,7 +53,7 @@ const PlayerCard = ({ player, showAdd = true }) => {
       .flat()
       .reduce((sum, p) => sum + ((p.dynamic_price ?? p.now_cost ?? 0) || 0), 0);
 
-    const playerCost = (player.dynamic_price ?? player.now_cost ?? 0);
+    const playerCost = (fullPlayer.dynamic_price ?? fullPlayer.now_cost ?? 0);
     if ((currentBudget + playerCost) > MAX_BUDGET) {
       alert(`❌ Cannot add player — £${MAX_BUDGET}m budget exceeded!`);
       return;
@@ -57,33 +65,50 @@ const PlayerCard = ({ player, showAdd = true }) => {
       return;
     }
 
-    myTeamObject[position].push(player);
+    myTeamObject[position].push(fullPlayer);
     localStorage.setItem('myTeamObject', JSON.stringify(myTeamObject));
-    alert(`✅ ${player.name || player.web_name} added to My Team!`);
+    alert(`✅ ${fullPlayer.name || fullPlayer.web_name} added to My Team!`);
   };
 
-  const logoId = teamLogos[player.team_name];
-  const price = (player.dynamic_price ?? player.now_cost ?? 0);
+  const teamName = fullPlayer.team_name || '';
+  const logoId = teamLogos[teamName];
+  const price = (fullPlayer.dynamic_price ?? fullPlayer.now_cost ?? 0);
   const priceColor = price <= 5 ? 'green' : price <= 7.5 ? 'orange' : 'red';
 
   return (
-    <div className="player-card" onClick={() => navigate(`/player/${player.id}`)}>
+    <div className="player-card" onClick={() => navigate(`/player/${fullPlayer.id}`)}>
       {logoId && (
         <img
           src={`https://crests.football-data.org/${logoId}.svg`}
-          alt={player.team_name}
+          alt={teamName}
           className="team-logo"
         />
       )}
-      <h3>{player.name || player.web_name}</h3>
-      <p className="player-position">{player.position}</p>
-      <p className="player-points">Points: {player.total_points}</p>
-      <p className="player-ranking">⭐ {player.ranking?.toFixed(1) ?? 'N/A'} / 10</p>
+      <h3>{fullPlayer.name || fullPlayer.web_name}</h3>
+      <p className="player-position">{fullPlayer.position}</p>
+      <p className="player-points">Points: {fullPlayer.total_points}</p>
+      <p className="player-ranking">⭐ {fullPlayer.ranking?.toFixed(1) ?? 'N/A'} / 10</p>
       <p className={`player-price ${priceColor}`} title="Price based on ranking & stats">
         💰 {price.toFixed(1)}m
       </p>
+
+      {fullPlayer.last_season_stats && (
+        <div className="last-season-stats">
+          <p className="stat-line">📅 Last Season: {fullPlayer.last_season_stats.season}</p>
+          <p className="stat-line">⚽ {fullPlayer.last_season_stats.goals} G | 🎯 {fullPlayer.last_season_stats.assists} A</p>
+          <p className="stat-line">🧼 {fullPlayer.last_season_stats.clean_sheets} CS | 🟨 {fullPlayer.last_season_stats.yellow_cards} YC</p>
+          <p className="stat-line">🧮 {fullPlayer.last_season_stats.total_points} pts</p>
+        </div>
+      )}
+
       {showAdd && (
-        <button onClick={(e) => { e.stopPropagation(); addToMyTeam(); }} className="add-btn">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            addToMyTeam();
+          }}
+          className="add-btn"
+        >
           ➕ Add
         </button>
       )}

@@ -1,13 +1,19 @@
 require('dotenv').config();
 const mysql = require('mysql2/promise');
 const fetch = (...args) => import('node-fetch').then(({ default: fetch }) => fetch(...args));
+const cron = require('node-cron');
 
 const FPL_STATIC_API_URL = 'https://fantasy.premierleague.com/api/bootstrap-static/';
 const FPL_FIXTURES_API_URL = 'https://fantasy.premierleague.com/api/fixtures/';
+const FPL_PLAYER_STATS_API = 'https://fantasy.premierleague.com/api/event';
+
+function formatMySQLDatetime(isoString) {
+  return new Date(isoString).toISOString().slice(0, 19).replace('T', ' ');
+}
 
 async function createDatabaseAndTables(connection) {
-  await connection.query(`CREATE DATABASE IF NOT EXISTS \`${process.env.MYSQL_DATABASE}\``);
-  await connection.query(`USE \`${process.env.MYSQL_DATABASE}\``);
+  await connection.query(`CREATE DATABASE IF NOT EXISTS \`${process.env.DB_DATABASE}\``);
+  await connection.query(`USE \`${process.env.DB_DATABASE}\``);
 
   await connection.query(`
     CREATE TABLE IF NOT EXISTS fpl_teams (
@@ -63,6 +69,29 @@ async function createDatabaseAndTables(connection) {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       FOREIGN KEY (home_team_id) REFERENCES fpl_teams(team_id),
       FOREIGN KEY (away_team_id) REFERENCES fpl_teams(team_id)
+    )`);
+
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS fpl_player_gameweek_stats (
+      stat_id INT AUTO_INCREMENT PRIMARY KEY,
+      player_id INT NOT NULL,
+      gameweek INT NOT NULL,
+      minutes INT,
+      goals_scored INT,
+      assists INT,
+      clean_sheets INT,
+      goals_conceded INT,
+      own_goals INT,
+      penalties_saved INT,
+      penalties_missed INT,
+      yellow_cards INT,
+      red_cards INT,
+      saves INT,
+      bonus INT,
+      total_points INT,
+      kickoff_time DATETIME,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (player_id) REFERENCES fpl_players(player_id) ON DELETE CASCADE
     )`);
 
   console.log('✅ MySQL database and tables are ready.');
@@ -159,20 +188,86 @@ async function ingestFixtures(connection) {
         difficulty = VALUES(difficulty),
         updated_at = CURRENT_TIMESTAMP
     `, [
-      fixture.id, fixture.event, fixture.kickoff_time,
-      homeId, awayId, fixture.team_h_score, fixture.team_a_score,
-      fixture.finished, fixture.started, fixture.team_h_difficulty
+      fixture.id,
+      fixture.event,
+      formatMySQLDatetime(fixture.kickoff_time),
+      homeId,
+      awayId,
+      fixture.team_h_score,
+      fixture.team_a_score,
+      fixture.finished,
+      fixture.started,
+      fixture.team_h_difficulty
     ]);
   }
   console.log('✅ Fixtures ingested.');
 }
 
-(async () => {
+async function ingestPlayerGameweekStats(connection) {
+  const staticData = await (await fetch(FPL_STATIC_API_URL)).json();
+  const events = staticData.events.map(e => e.id);
+  const [players] = await connection.query('SELECT player_id, fpl_id FROM fpl_players');
+
+  for (const gw of events) {
+    const res = await fetch(`${FPL_PLAYER_STATS_API}/${gw}/live/`);
+    const data = await res.json();
+
+    for (const player of players) {
+      const stats = data.elements.find(e => e.id === player.fpl_id);
+      if (!stats || !stats.stats) continue;
+
+      const s = stats.stats;
+
+      await connection.query(`
+        INSERT INTO fpl_player_gameweek_stats (
+          player_id, gameweek, minutes, goals_scored, assists, clean_sheets,
+          goals_conceded, own_goals, penalties_saved, penalties_missed, yellow_cards,
+          red_cards, saves, bonus, total_points, kickoff_time
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          minutes = VALUES(minutes),
+          goals_scored = VALUES(goals_scored),
+          assists = VALUES(assists),
+          clean_sheets = VALUES(clean_sheets),
+          goals_conceded = VALUES(goals_conceded),
+          own_goals = VALUES(own_goals),
+          penalties_saved = VALUES(penalties_saved),
+          penalties_missed = VALUES(penalties_missed),
+          yellow_cards = VALUES(yellow_cards),
+          red_cards = VALUES(red_cards),
+          saves = VALUES(saves),
+          bonus = VALUES(bonus),
+          total_points = VALUES(total_points),
+          kickoff_time = VALUES(kickoff_time)
+      `, [
+        player.player_id,
+        gw,
+        s.minutes,
+        s.goals_scored,
+        s.assists,
+        s.clean_sheets,
+        s.goals_conceded,
+        s.own_goals,
+        s.penalties_saved,
+        s.penalties_missed,
+        s.yellow_cards,
+        s.red_cards,
+        s.saves,
+        s.bonus,
+        s.total_points,
+        new Date().toISOString().slice(0, 19).replace('T', ' ')
+      ]);
+    }
+  }
+  console.log('✅ Player gameweek stats ingested.');
+}
+
+async function runIngestion() {
   const connection = await mysql.createConnection({
-    host: process.env.MYSQL_HOST,
-    user: process.env.MYSQL_USER,
-    password: process.env.MYSQL_PASSWORD,
-    port: process.env.MYSQL_PORT || 3306
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    port: process.env.DB_PORT || 3306
   });
 
   try {
@@ -180,9 +275,40 @@ async function ingestFixtures(connection) {
     await ingestTeams(connection);
     await ingestPlayers(connection);
     await ingestFixtures(connection);
+    await ingestPlayerGameweekStats(connection);
+    console.log('✅ Ingestion completed successfully.');
   } catch (err) {
-    console.error('❌ MySQL Ingestion failed:', err);
+    console.error('❌ Ingestion failed:', err);
   } finally {
     await connection.end();
   }
-})();
+}
+
+async function waitForMySQLAndIngest(retries = 10, delay = 5000) {
+  for (let i = 1; i <= retries; i++) {
+    try {
+      const testConn = await mysql.createConnection({
+        host: process.env.DB_HOST,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        port: process.env.DB_PORT || 3306
+      });
+      await testConn.query('SELECT 1');
+      await testConn.end();
+      console.log('✅ MySQL is ready.');
+      await runIngestion();
+      return;
+    } catch (err) {
+      console.log(`⏳ Waiting for MySQL... attempt ${i}/${retries}`);
+      await new Promise(res => setTimeout(res, delay));
+    }
+  }
+  console.error('❌ MySQL did not become ready in time.');
+  process.exit(1);
+}
+
+waitForMySQLAndIngest();
+cron.schedule('0 */6 * * *', () => {
+  console.log('⏰ Running scheduled ingestion...');
+  runIngestion();
+});

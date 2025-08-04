@@ -19,6 +19,8 @@ const teamColors = {
   "Wolves": "#FDB913", "Sunderland": "#D71920"
 };
 
+const API_BASE = 'http://localhost:3001';
+
 const TeamBlock = ({ name }) => (
   <div
     className="team-block"
@@ -58,7 +60,7 @@ function Fixtures() {
 
   const fetchFixtures = async () => {
     try {
-      const res = await fetch('http://localhost:3000/fixtures');
+      const res = await fetch(`${API_BASE}/fixtures`);
       if (!res.ok) throw new Error('Error fetching fixtures');
       const data = await res.json();
       setFixtures(data);
@@ -70,8 +72,8 @@ function Fixtures() {
   };
 
   useEffect(() => {
-    fetchFixtures(); // Initial load
-    const interval = setInterval(fetchFixtures, 60000); // Auto-refresh every 60 seconds
+    fetchFixtures();
+    const interval = setInterval(fetchFixtures, 60000);
     return () => clearInterval(interval);
   }, []);
 
@@ -85,7 +87,9 @@ function Fixtures() {
     return groups;
   }, {});
 
-  const uniqueTeams = Array.from(new Set(fixtures.flatMap(fix => [fix.home_team_name, fix.away_team_name]))).sort();
+  const uniqueTeams = Array.from(
+    new Set(fixtures.flatMap(fix => [fix.home_team_name, fix.away_team_name]))
+  ).sort();
 
   if (loading) return <p>Loading fixtures...</p>;
   if (error) return <p>Error: {error}</p>;

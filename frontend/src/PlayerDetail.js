@@ -4,6 +4,8 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts';
 
+const API_BASE = process.env.REACT_APP_API_BASE_URL || 'http://localhost:3001';
+
 function PlayerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -13,7 +15,7 @@ function PlayerDetail() {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
 
   useEffect(() => {
-    fetch(`http://localhost:3000/player/${id}`)
+    fetch(`${API_BASE}/player/${id}`)
       .then(res => {
         if (!res.ok) throw new Error('Player not found');
         return res.json();
@@ -49,7 +51,6 @@ function PlayerDetail() {
         <p>No recent gameweek stats available.</p>
       ) : (
         <>
-          {/* Chart */}
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={player.stats.slice().reverse()}>
               <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#555' : '#ccc'} />
@@ -68,7 +69,6 @@ function PlayerDetail() {
             </LineChart>
           </ResponsiveContainer>
 
-          {/* Stats Table */}
           <table>
             <thead>
               <tr>

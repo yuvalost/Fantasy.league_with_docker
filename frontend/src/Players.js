@@ -4,27 +4,14 @@ import PlayerCard from './PlayerCard';
 import './Players.css';
 
 const teamLogos = {
-  "Arsenal": "57",
-  "Aston Villa": "58",
-  "Bournemouth": "1044",
-  "Brentford": "402",
-  "Brighton": "397",
-  "Burnley": "328",
-  "Chelsea": "61",
-  "Crystal Palace": "354",
-  "Everton": "62",
-  "Fulham": "63",
-  "Leeds": "341",
-  "Liverpool": "64",
-  "Man City": "65",
-  "Man Utd": "66",
-  "Newcastle": "67",
-  "Nott'm Forest": "351",
-  "Spurs": "73",
-  "Sunderland": null,
-  "West Ham": "563",
-  "Wolves": "76"
+  "Arsenal": "57", "Aston Villa": "58", "Bournemouth": "1044", "Brentford": "402",
+  "Brighton": "397", "Burnley": "328", "Chelsea": "61", "Crystal Palace": "354",
+  "Everton": "62", "Fulham": "63", "Leeds": "341", "Liverpool": "64", "Man City": "65",
+  "Man Utd": "66", "Newcastle": "67", "Nott'm Forest": "351", "Spurs": "73",
+  "Sunderland": null, "West Ham": "563", "Wolves": "76"
 };
+
+const API_BASE = 'http://localhost:3001';
 
 function Players() {
   const navigate = useNavigate();
@@ -37,24 +24,29 @@ function Players() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Load teams list only when no team is selected
+  // Load teams list
   useEffect(() => {
     if (!teamName) {
-      fetch('http://localhost:3000/teams')
-        .then(res => res.json())
+      fetch(`${API_BASE}/teams`)
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to load teams');
+          return res.json();
+        })
         .then(data => setTeams(data))
-        .catch(err => console.error("Failed to load teams:", err));
+        .catch(err => {
+          console.error("Team fetch error:", err);
+          setError("Unable to load teams.");
+        });
     }
   }, [teamName]);
 
-  // Load players for selected team
+  // Load players list
   useEffect(() => {
     if (!teamName) return;
-
     setLoading(true);
-    fetch(`http://localhost:3000/players?team=${encodeURIComponent(teamName)}`)
+    fetch(`${API_BASE}/players?team=${encodeURIComponent(teamName)}`)
       .then(res => {
-        if (!res.ok) throw new Error('Network response was not ok');
+        if (!res.ok) throw new Error('Failed to load players');
         return res.json();
       })
       .then(data => {
@@ -62,15 +54,18 @@ function Players() {
         setLoading(false);
       })
       .catch(err => {
-        setError(err.message);
+        console.error("Player fetch error:", err);
+        setError("Unable to load players.");
         setLoading(false);
       });
   }, [teamName]);
 
+  // Show team list if no team selected
   if (!teamName) {
     return (
       <div className="players-container">
         <h2>Choose a Team</h2>
+        {error && <p className="error">Error: {error}</p>}
         <div className="team-grid">
           {teams.map((team) => {
             const logoId = teamLogos[team.name];
@@ -92,7 +87,7 @@ function Players() {
   }
 
   if (loading) return <p>Loading players...</p>;
-  if (error) return <p>Error: {error}</p>;
+  if (error) return <p className="error">Error: {error}</p>;
 
   const groupedByPosition = players.reduce((groups, player) => {
     if (!player || !player.position) return groups;

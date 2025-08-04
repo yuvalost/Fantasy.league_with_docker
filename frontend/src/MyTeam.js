@@ -34,7 +34,6 @@ function MyTeam() {
   const [myTeam, setMyTeam] = useState({ Goalkeeper: [], Defender: [], Midfielder: [], Forward: [] });
   const [selectedLogo, setSelectedLogo] = useState(null);
   const [budgetUsed, setBudgetUsed] = useState(0);
-
   const token = localStorage.getItem('token');
 
   useEffect(() => {
@@ -50,12 +49,9 @@ function MyTeam() {
         setPlayersByTeam(grouped);
       });
 
-    // Fetch saved team from backend
     if (token) {
       fetch('http://localhost:3001/my-team', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers: { Authorization: `Bearer ${token}` }
       })
         .then(res => res.json())
         .then(data => {
@@ -65,8 +61,7 @@ function MyTeam() {
             setSelectedLogo(data.logo || null);
             setBudgetUsed(calculateBudget(data.team));
           }
-        })
-        .catch(err => console.error("Failed to load team:", err));
+        });
     }
   }, []);
 
@@ -79,7 +74,7 @@ function MyTeam() {
         Authorization: `Bearer ${token}`
       },
       body: JSON.stringify({ team, logo, formation: formationVal })
-    }).catch(err => console.error("Failed to save team:", err));
+    });
   };
 
   const calculateBudget = (team) => {
@@ -87,9 +82,9 @@ function MyTeam() {
   };
 
   const removePlayer = (id) => {
-    const updated = { ...myTeam };
-    for (const pos in updated) {
-      updated[pos] = updated[pos].filter(p => p.id !== id);
+    const updated = {};
+    for (const pos in myTeam) {
+      updated[pos] = myTeam[pos].filter(p => p.id !== id);
     }
     setMyTeam(updated);
     setBudgetUsed(calculateBudget(updated));
@@ -115,7 +110,6 @@ function MyTeam() {
 
     const sourceId = source.droppableId;
     const destId = destination.droppableId;
-
     let draggedPlayer;
 
     if (sourceId.startsWith('team-')) {
@@ -123,16 +117,15 @@ function MyTeam() {
       draggedPlayer = playersByTeam[team][source.index];
     } else {
       draggedPlayer = myTeam[sourceId][source.index];
-      const updatedSource = [...myTeam[sourceId]];
-      updatedSource.splice(source.index, 1);
-      myTeam[sourceId] = updatedSource;
+      const updated = { ...myTeam };
+      updated[sourceId] = [...updated[sourceId]];
+      updated[sourceId].splice(source.index, 1);
+      setMyTeam(updated);
     }
 
     if (!draggedPlayer || !(destId in myTeam)) return;
     if (draggedPlayer.position !== destId) return;
-
-    const totalPlayers = Object.values(myTeam).flat().length;
-    if (totalPlayers >= MAX_PLAYERS) return;
+    if (Object.values(myTeam).flat().some(p => p.id === draggedPlayer.id)) return;
 
     const destList = [...myTeam[destId]];
     if (destList.length >= formations[formation][destId]) return;
@@ -143,7 +136,6 @@ function MyTeam() {
 
     destList.splice(destination.index, 0, draggedPlayer);
     const newTeam = { ...myTeam, [destId]: destList };
-
     setMyTeam(newTeam);
     setBudgetUsed(calculateBudget(newTeam));
     saveTeamToBackend(newTeam);
@@ -152,10 +144,7 @@ function MyTeam() {
   const totalPoints = Object.values(myTeam).flat().reduce((sum, p) => sum + (p.total_points || 0), 0);
 
   const positionIcons = {
-    Goalkeeper: '🧤',
-    Defender: '🛡️',
-    Midfielder: '🎯',
-    Forward: '⚽'
+    Goalkeeper: '🧤', Defender: '🛡️', Midfielder: '🎯', Forward: '⚽'
   };
 
   return (
@@ -212,7 +201,7 @@ function MyTeam() {
                               </div>
                             )}
                           </Draggable>
-                        ) : <span>{positionIcons[position] || position}</span>}
+                        ) : <span>{positionIcons[position]}</span>}
                       </div>
                     );
                   })}

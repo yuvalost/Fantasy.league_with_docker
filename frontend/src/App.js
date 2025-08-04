@@ -1,4 +1,3 @@
-// src/App.js
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import Players from './Players';
@@ -48,7 +47,8 @@ function Home() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch('http://localhost:3000/teams')
+    const apiBase = 'http://localhost:3001';
+    fetch(`${apiBase}/teams`)
       .then(res => {
         if (!res.ok) throw new Error('Failed to fetch teams');
         return res.json();
