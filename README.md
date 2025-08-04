@@ -1,7 +1,9 @@
 ### 🎯 Fantasy Premier League (FPL) Web App  
 Created by Yuval Ostrowsky (@yuvalost)
 
-This is a full-stack Fantasy Premier League web app that lets users build their dream team, track player stats, view fixtures, and follow the Premier League season interactively. Built with React, Node.js, PostgreSQL (preferred) or MySQL, and Express.
+This is a full-stack Fantasy Premier League web app that lets users build their dream team, track player stats, view fixtures, and follow the Premier League season interactively. Built with React, Node.js, PostgreSQL (preferred) or MySQL, and Express. Now includes Docker support for seamless deployment.
+
+---
 
 🧠 What This Website Does  
 🌍 Choose a Premier League team and view its players  
@@ -12,13 +14,17 @@ This is a full-stack Fantasy Premier League web app that lets users build their 
 🔐 (Coming soon) Save your team with user login  
 🤖 (Coming soon) AI-driven suggestions for top picks  
 
+---
+
 🔧 Tech Stack  
 Frontend: React, React Router DOM, CSS  
 Backend: Node.js, Express.js  
 Database: PostgreSQL (preferred) or MySQL  
 Visualization: Recharts / Chart.js  
 Authentication (Planned): JWT  
-Other: dotenv, nodemon  
+Other: dotenv, nodemon, Docker, Docker Compose  
+
+---
 
 🌍 Features (Live & Planned)  
 ✅ Live Now  
@@ -27,7 +33,7 @@ Other: dotenv, nodemon
 - Fixtures page with club colors and countdowns  
 - My Team selection (static for now)  
 - Backend APIs connected to PostgreSQL/MySQL  
-
+- Docker support for full stack  
 🛠️ In Progress / Planned  
 - 📅 Fixture planner with filtering and matchup highlights  
 - 📊 Stats charts and radar comparisons  
@@ -35,20 +41,21 @@ Other: dotenv, nodemon
 - 🏆 Leaderboards, transfer news ticker  
 - 🤖 AI-powered pick suggestions  
 
+---
+
 🗂️ Project Structure  
-```
 /frontend
 ├── /components
-│   ├── Header.js
-│   ├── PlayerCard.js
-│   ├── SmartSuggestions.js
-│   └── ...
+│ ├── Header.js
+│ ├── PlayerCard.js
+│ ├── SmartSuggestions.js
+│ └── ...
 ├── /pages
-│   ├── Home.js
-│   ├── Players.js
-│   ├── PlayerDetail.js
-│   ├── Fixtures.js
-│   └── MyTeam.js
+│ ├── Home.js
+│ ├── Players.js
+│ ├── PlayerDetail.js
+│ ├── Fixtures.js
+│ └── MyTeam.js
 ├── App.js
 ├── index.js
 ├── AuthContext.js
@@ -59,11 +66,11 @@ Other: dotenv, nodemon
 ├── server.js
 ├── db.js
 ├── /routes
-│   ├── auth.js
-│   ├── players.js
-│   ├── teams.js
-│   ├── fixtures.js
-│   └── stats.js
+│ ├── auth.js
+│ ├── players.js
+│ ├── teams.js
+│ ├── fixtures.js
+│ └── stats.js
 ├── ingestPlayersAndFixtures.js
 ├── ingestMySQL.js
 ├── setupTables.js
@@ -75,67 +82,139 @@ Other: dotenv, nodemon
 ├── schema.sql
 └── ...
 
+/docker
+├── Dockerfile (backend)
+├── Dockerfile (frontend)
+├── docker-compose.yml
+└── ...
+
 .env
 README.md
 package.json
-```
+/frontend
+├── /components
+│ ├── Header.js
+│ ├── PlayerCard.js
+│ ├── SmartSuggestions.js
+│ └── ...
+├── /pages
+│ ├── Home.js
+│ ├── Players.js
+│ ├── PlayerDetail.js
+│ ├── Fixtures.js
+│ └── MyTeam.js
+├── App.js
+├── index.js
+├── AuthContext.js
+├── MyTeam.css
+└── ...
 
+/backend
+├── server.js
+├── db.js
+├── /routes
+│ ├── auth.js
+│ ├── players.js
+│ ├── teams.js
+│ ├── fixtures.js
+│ └── stats.js
+├── ingestPlayersAndFixtures.js
+├── ingestMySQL.js
+├── setupTables.js
+├── setupTablesmysql.js
+├── scheduler.js
+└── ...
+
+/database
+├── schema.sql
+└── ...
+
+/docker
+├── Dockerfile (backend)
+├── Dockerfile (frontend)
+├── docker-compose.yml
+└── ...
+
+.env
+README.md
+package.json
+---
 🛠️ Environment Setup  
 Create a `.env` file in the `/backend` folder with the following:
-
-For PostgreSQL:
-```
 DB_DATABASE=fpl_data_db
 DB_USER=postgres
 DB_PASSWORD=your_password_here
 DB_HOST=localhost
 DB_PORT=5432
-```
 
 For MySQL:
-```
 DB_DATABASE=fpl_data_db
 DB_USER=root
 DB_PASSWORD=your_password_here
-DB_HOST=localhost
+DB_HOST=mysql
 DB_PORT=3306
-```
+
+---
 
 📥 Data Ingestion  
 Before starting the app, build the database and populate it with data using one of the following scripts:
 
 - For **PostgreSQL**:  
-```bash
-node ingestPlayersAndFixtures.js
-```
 
 - For **MySQL**:  
-```bash
-node ingestMySQL.js
-```
 
-🚀 Getting Started
-```bash
-# Clone the repo
-git clone https://github.com/yuvalost/Fantasy.league
-cd Fantasy.league
+---
 
-# Backend setup
+🚀 Getting Started (Without Docker)
+
+Clone the repo
+git clone https://github.com/yuvalost/Fantasy.league_with_docker
+cd Fantasy.league_with_docker
+
+Backend setup
 cd backend
 npm install
 
-# Frontend setup
+Frontend setup
 cd ../frontend
 npm install
 
-# Start backend
+Start backend
 cd ../backend
 npm start
 
-# Start frontend
+Start frontend
 cd ../frontend
 npm start
-```
 
-Frontend runs at: http://localhost:3000  
-Backend runs at: http://localhost:5000 or as defined in `.env`
+yaml
+Copy
+Edit
+
+---
+
+🐳 Getting Started with Docker (Recommended)
+Clone the repo
+git clone https://github.com/yuvalost/Fantasy.league_with_docker
+cd Fantasy.league_with_docker
+
+Start all services (frontend, backend, mysql) using Docker Compose
+docker compose up --build
+
+markdown
+Copy
+Edit
+
+- Frontend: http://localhost:3000  
+- Backend: http://localhost:3001  
+- MySQL DB: exposed inside containers at `mysql:3306`  
+
+To run ingestion inside the backend container:
+docker exec -it fantasyleague-backend-1 node ingestMySQL.js
+
+css
+Copy
+Edit
+
+To access MySQL manually:
+docker exec -it fantasyleague-mysql-1 mysql -uroot -p
